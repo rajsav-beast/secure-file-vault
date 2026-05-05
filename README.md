@@ -1,98 +1,90 @@
-# Secure File Vault
-AES-256-GCM encryption + SHA-256 integrity verification
+# 🔐 Secure File Vault
 
-## Algorithms used (from syllabus)
-- SHA-256       — hash function, data integrity (Unit 3)
-- AES-256-GCM   — symmetric encryption, authenticated mode (Unit 2)
-- PBKDF2        — key derivation from password (Unit 2 / Unit 3)
+A secure file encryption system built using AES-256-GCM with SHA-256 integrity verification.  
+This project allows users to encrypt, decrypt, and inspect files using both CLI and a Flask-based Web UI.
 
 ---
 
-## Setup (one time)
+## 🚀 Features
 
-```bash
+- 🔒 Secure file encryption using AES-256-GCM  
+- 🔑 Password-based key derivation (PBKDF2 – 310,000 rounds)  
+- 🧾 File integrity verification using SHA-256  
+- 💻 Command Line Interface (CLI)  
+- 🌐 Web Interface using Flask  
+- 🔍 Inspect encrypted file metadata without decryption  
+
+---
+
+## 🛠 Tech Stack
+
+- Python  
+- Flask  
+- Cryptography Library  
+
+---
+
+## 📂 Project Structure
+
+CRYPTO/ │ ├── app.py              # Flask Web App ├── cli.py              # Command Line Interface ├── vault.py            # Encryption Logic ├── requirements.txt    # Dependencies ├── templates/ │     └── index.html    # Frontend UI
+
+---
+
+## ▶️ How to Run
+
+### 1. Clone the repository
+git clone https://github.com/rajsav-beast/secure-file-vault.git cd secure-file-vault
+
+### 2. Create virtual environment
+python3 -m venv .venv source .venv/bin/activate
+
+### 3. Install dependencies
 pip install -r requirements.txt
-```
 
 ---
 
-## Option 1 — Command Line (CLI)
+## 💻 Run CLI
 
-### Encrypt a file
-```bash
-python cli.py encrypt myfile.pdf
-# output: myfile.pdf.vault
-```
+### Encrypt file
+python cli.py encrypt filename.txt
 
-### Decrypt a vault file
-```bash
-python cli.py decrypt myfile.pdf.vault
-# verifies SHA-256, saves original file if check passes
-```
+### Decrypt file
+python cli.py decrypt filename.txt.vault
 
-### Inspect vault (no password needed)
-```bash
-python cli.py inspect myfile.pdf.vault
-# shows filename, stored SHA-256, ciphertext size
-```
+### Inspect file
+python cli.py inspect filename.txt.vault
 
 ---
 
-## Option 2 — Web UI (Flask)
+## 🌐 Run Web App
 
-```bash
 python app.py
-# open http://localhost:5000
-```
 
-Tabs available:
-- Encrypt  — upload any file, set password → downloads .vault
-- Decrypt  — upload .vault, enter password → verifies SHA-256, downloads original
-- Inspect  — see vault metadata without password
-- How it works — flow diagram and algorithm explanation
+Open in browser:
+http://localhost:5000
 
 ---
 
-## Project structure
+## 🔐 Security Implementation
 
-```
-secure_vault/
-├── vault.py          # Core crypto (AES-256-GCM + SHA-256 + PBKDF2)
-├── cli.py            # Command-line interface
-├── app.py            # Flask web server
-├── requirements.txt
-└── templates/
-    └── index.html    # Web UI
-```
+- AES-256-GCM Encryption  
+- PBKDF2-HMAC-SHA256 (310,000 iterations)  
+- Random Salt & IV generation  
+- SHA-256 hashing for integrity verification  
 
 ---
 
-## Vault file format (.vault)
+## 🎯 Project Evolution
 
-A .vault file is a JSON file:
-```json
-{
-  "version":  1,
-  "filename": "report.pdf",
-  "sha256":   "a3f1...c9b2",
-  "salt":     "d4e7...==",
-  "iv":       "3b2a...==",
-  "ct":       "X9fG...=="
-}
-```
+Mid-Sem Project:  
+Secure File Integrity Checker using SHA-256  
 
-- `sha256` — SHA-256 of original plaintext (integrity anchor)
-- `salt`   — random 16 bytes, used in PBKDF2 (prevents rainbow tables)
-- `iv`     — random 12 bytes, AES-GCM nonce (must be unique per encryption)
-- `ct`     — AES-256-GCM ciphertext (base64 encoded)
+Final Project:  
+Upgraded to a full Secure File Vault system with encryption, password protection, and web interface.
 
 ---
 
-## How it upgrades the mid-sem project
+## 👨‍💻 Author
 
-Mid-sem: SHA-256 integrity checker (detect tampering)
-End-sem: + AES-256-GCM encryption (prevent unauthorized access)
-
-Two tamper detection layers:
-1. AES-GCM auth tag  — fails if ciphertext is touched
-2. SHA-256 mismatch  — fails if plaintext was swapped before encryption
+Rajsav Singh  
+B.Tech – AI & Data Science  
