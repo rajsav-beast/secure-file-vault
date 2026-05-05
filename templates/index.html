@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure File Vault</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #f5f5f0;
+    --surface:  #ffffff;
+    --border:   #ddddd8;
+    --text:     #1a1a18;
+    --muted:    #6b6b66;
+    --green:    #1a6b3a;
+    --green-bg: #eaf4ee;
+    --red:      #8b1a1a;
+    --red-bg:   #f9eaea;
+    --mono:     'Courier New', monospace;
+  }
+
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .container { max-width: 640px; margin: 0 auto; }
+
+  header { margin-bottom: 2.5rem; }
+  header h1 { font-size: 1.4rem; font-weight: normal; letter-spacing: .01em; }
+  header p  { font-size: .85rem; color: var(--muted); margin-top: .3rem; font-family: var(--mono); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 2rem; }
+  .tab  {
+    padding: .6rem 1.2rem; font-size: .85rem; cursor: pointer;
+    border: none; background: none; color: var(--muted);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    font-family: Georgia, serif; transition: color .1s;
+  }
+  .tab:hover  { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Steps */
+  .steps { margin-bottom: 1.5rem; }
+  .step-row { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .6rem; }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem; color: var(--muted); flex-shrink: 0; margin-top: 1px;
+    font-family: var(--mono);
+  }
+  .step-text { font-size: .85rem; color: var(--muted); line-height: 1.5; }
+
+  /* Form elements */
+  .field { margin-bottom: 1rem; }
+  label  { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .35rem; font-family: var(--mono); letter-spacing: .04em; }
+
+  .drop-zone {
+    border: 1px dashed var(--border); padding: 2rem; text-align: center;
+    cursor: pointer; transition: border-color .15s, background .15s;
+    background: var(--surface);
+  }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--text); background: var(--bg); }
+  .drop-zone p { font-size: .85rem; color: var(--muted); }
+  .drop-zone .fname { font-size: .8rem; color: var(--text); margin-top: .4rem; font-family: var(--mono); }
+
+  input[type=text], input[type=password] {
+    width: 100%; padding: .55rem .7rem; font-size: .9rem;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); outline: none; font-family: Georgia, serif;
+    transition: border-color .15s;
+  }
+  input:focus { border-color: var(--text); }
+
+  button.btn {
+    width: 100%; padding: .65rem; font-size: .9rem;
+    background: var(--text); color: var(--surface);
+    border: none; cursor: pointer; font-family: Georgia, serif;
+    transition: opacity .15s;
+  }
+  button.btn:hover    { opacity: .85; }
+  button.btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* Result box */
+  .result { margin-top: 1.5rem; padding: 1rem 1.2rem; border: 1px solid var(--border); background: var(--surface); display: none; }
+  .result.ok  { border-color: var(--green); background: var(--green-bg); }
+  .result.err { border-color: var(--red);   background: var(--red-bg); }
+
+  .result-title { font-size: .78rem; font-family: var(--mono); letter-spacing: .08em; margin-bottom: .8rem; color: var(--muted); }
+  .result.ok  .result-title { color: var(--green); }
+  .result.err .result-title { color: var(--red); }
+
+  .kv { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .35rem; font-size: .8rem; }
+  .kv .k { color: var(--muted); flex-shrink: 0; }
+  .kv .v { font-family: var(--mono); word-break: break-all; text-align: right; }
+
+  .hash-display {
+    font-family: var(--mono); font-size: .7rem; word-break: break-all;
+    padding: .5rem; background: rgba(0,0,0,.04); margin-top: .4rem;
+    line-height: 1.6;
+  }
+
+  .spinner { display: none; text-align: center; padding: 1rem; font-size: .85rem; color: var(--muted); }
+
+  /* About */
+  .about-section { margin-bottom: 1.5rem; }
+  .about-section h3 { font-size: .85rem; font-weight: normal; font-family: var(--mono); letter-spacing: .06em; color: var(--muted); margin-bottom: .7rem; border-bottom: 1px solid var(--border); padding-bottom: .35rem; }
+  .about-section p, .about-section li { font-size: .85rem; line-height: 1.7; color: var(--text); margin-bottom: .4rem; }
+  .about-section li { margin-left: 1.2rem; }
+  code { font-family: var(--mono); font-size: .8rem; background: rgba(0,0,0,.06); padding: .1em .3em; }
+
+  .flow-diagram { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .8rem 0; }
+  .flow-box { padding: .3rem .7rem; border: 1px solid var(--border); font-size: .75rem; font-family: var(--mono); background: var(--surface); }
+  .flow-arrow { font-size: .75rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Secure File Vault</h1>
+    <p>AES-256-GCM encryption · SHA-256 integrity · PBKDF2 key derivation</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" onclick="showTab('encrypt')">Encrypt</button>
+    <button class="tab"        onclick="showTab('decrypt')">Decrypt</button>
+    <button class="tab"        onclick="showTab('inspect')">Inspect</button>
+    <button class="tab"        onclick="showTab('about')">How it works</button>
+  </nav>
+
+  <!-- ── ENCRYPT ── -->
+  <div id="panel-encrypt" class="panel active">
+    <div class="steps">
+      <div class="step-row"><span class="step-num">1</span><span class="step-text">Select any file to encrypt</span></div>
+      <div class="step-row"><span class="step-num">2</span><span class="step-text">SHA-256 hash is computed before encryption (integrity anchor)</span></div>
+      <div class="step-row"><span class="step-num">3</span><span class="step-text">Password → PBKDF2 → AES-256 key, then AES-GCM encrypts the file</span></div>
+      <div class="step-row"><span class="step-num">4</span><span class="step-text">A <code>.vault</code> file is downloaded containing ciphertext + hash + salt + IV</span></div>
+    </div>
+
+    <div class="field">
+      <label>FILE</label>
+      <div class="drop-zone" id="enc-drop" onclick="document.getElementById('enc-file-input').click()"
+           ondragover="onDragOver(event,'enc-drop')" ondragleave="onDragLeave('enc-drop')" ondrop="onDrop(event,'enc-file-input','enc-drop')">
+        <p>Click to select or drag a file here</p>
+        <p class="fname" id="enc-fname"></p>
+      </div>
+      <input type="file" id="enc-file-input" style="display:none" onchange="setFileName(this,'enc-fname')">
+    </div>
+
+    <div class="field">
+      <label>PASSWORD</label>
+      <input type="password" id="enc-pass" placeholder="Min 6 characters">
+    </div>
+
+    <button class="btn" onclick="doEncrypt()">Encrypt &amp; Download .vault</button>
+    <div class="spinner" id="enc-spin">Encrypting...</div>
+
+    <div class="result" id="enc-result">
+      <div class="result-title" id="enc-result-title">RESULT</div>
+      <div id="enc-result-body"></div>
+    </div>
+  </div>
+
+  <!-- ── DECRYPT ── -->
+  <div id="panel-decrypt" class="panel">
+    <div class="steps">
+      <div class="step-row"><span class="step-num">1</span><span class="step-text">Select your <code>.vault</code> file</span></div>
+      <div class="step-row"><span class="step-num">2</span><span class="step-text">Password + stored salt → PBKDF2 → AES-256 key</span></div>
+      <div class="step-row"><span class="step-num">3</span><span class="step-text">AES-256-GCM decrypts the ciphertext (fails if wrong password)</span></div>
+      <div class="step-row"><span class="step-num">4</span><span class="step-text">SHA-256 of plaintext recomputed and compared — original file downloaded only if match</span></div>
+    </div>
+
+    <div class="field">
+      <label>VAULT FILE</label>
+      <div class="drop-zone" id="dec-drop" onclick="document.getElementById('dec-file-input').click()"
+           ondragover="onDragOver(event,'dec-drop')" ondragleave="onDragLeave('dec-drop')" ondrop="onDrop(event,'dec-file-input','dec-drop')">
+        <p>Click to select or drag a <code>.vault</code> file</p>
+        <p class="fname" id="dec-fname"></p>
+      </div>
+      <input type="file" id="dec-file-input" style="display:none" accept=".vault" onchange="setFileName(this,'dec-fname')">
+    </div>
+
+    <div class="field">
+      <label>PASSWORD</label>
+      <input type="password" id="dec-pass" placeholder="Password used during encryption">
+    </div>
+
+    <button class="btn" onclick="doDecrypt()">Decrypt &amp; Verify Integrity</button>
+    <div class="spinner" id="dec-spin">Decrypting and verifying...</div>
+
+    <div class="result" id="dec-result">
+      <div class="result-title" id="dec-result-title">RESULT</div>
+      <div id="dec-result-body"></div>
+    </div>
+  </div>
+
+  <!-- ── INSPECT ── -->
+  <div id="panel-inspect" class="panel">
+    <div class="steps">
+      <div class="step-row"><span class="step-num">i</span><span class="step-text">Read vault metadata without decrypting — no password needed. Useful to confirm the original filename and stored hash.</span></div>
+    </div>
+
+    <div class="field">
+      <label>VAULT FILE</label>
+      <div class="drop-zone" id="ins-drop" onclick="document.getElementById('ins-file-input').click()"
+           ondragover="onDragOver(event,'ins-drop')" ondragleave="onDragLeave('ins-drop')" ondrop="onDrop(event,'ins-file-input','ins-drop')">
+        <p>Click to select or drag a <code>.vault</code> file</p>
+        <p class="fname" id="ins-fname"></p>
+      </div>
+      <input type="file" id="ins-file-input" style="display:none" accept=".vault" onchange="setFileName(this,'ins-fname'); autoInspect()">
+    </div>
+
+    <button class="btn" onclick="doInspect()">Inspect Vault</button>
+    <div class="spinner" id="ins-spin">Reading vault...</div>
+
+    <div class="result" id="ins-result">
+      <div class="result-title" id="ins-result-title">VAULT METADATA</div>
+      <div id="ins-result-body"></div>
+    </div>
+  </div>
+
+  <!-- ── ABOUT ── -->
+  <div id="panel-about" class="panel">
+    <div class="about-section">
+      <h3>ENCRYPTION FLOW</h3>
+      <div class="flow-diagram">
+        <span class="flow-box">plaintext</span><span class="flow-arrow">→</span>
+        <span class="flow-box">SHA-256</span><span class="flow-arrow">→</span>
+        <span class="flow-box">PBKDF2 key</span><span class="flow-arrow">→</span>
+        <span class="flow-box">AES-256-GCM</span><span class="flow-arrow">→</span>
+        <span class="flow-box">.vault</span>
+      </div>
+      <div class="flow-diagram">
+        <span class="flow-box">.vault</span><span class="flow-arrow">→</span>
+        <span class="flow-box">AES decrypt</span><span class="flow-arrow">→</span>
+        <span class="flow-box">SHA-256</span><span class="flow-arrow">→</span>
+        <span class="flow-box">compare hash</span><span class="flow-arrow">→</span>
+        <span class="flow-box">save file</span>
+      </div>
+    </div>
+
+    <div class="about-section">
+      <h3>ALGORITHMS USED</h3>
+      <ul>
+        <li><strong>SHA-256</strong> — Computed on the plaintext before encryption. Stored in the vault. Recomputed after decryption to verify the file is unmodified.</li>
+        <li><strong>AES-256-GCM</strong> — Authenticated encryption. Provides both confidentiality and an authentication tag that detects ciphertext tampering.</li>
+        <li><strong>PBKDF2-HMAC-SHA256</strong> — Derives the AES key from the user password. Uses 310,000 iterations and a random 16-byte salt to resist brute-force attacks.</li>
+      </ul>
+    </div>
+
+    <div class="about-section">
+      <h3>VAULT FILE STRUCTURE</h3>
+      <p>A <code>.vault</code> file is a JSON object base-saved as plaintext:</p>
+      <div class="hash-display">{
+  "version":  1,
+  "filename": "report.pdf",
+  "sha256":   "a3f1...c9b2",   // SHA-256 of original plaintext
+  "salt":     "d4e7...==",     // random 16 bytes for PBKDF2
+  "iv":       "3b2a...==",     // random 12 bytes for AES-GCM
+  "ct":       "X9fG...=="      // AES-256-GCM ciphertext (base64)
+}</div>
+    </div>
+
+    <div class="about-section">
+      <h3>TWO LAYERS OF TAMPER DETECTION</h3>
+      <ul>
+        <li>If the <strong>ciphertext</strong> is modified → AES-GCM authentication tag fails at decryption.</li>
+        <li>If the <strong>plaintext</strong> was swapped before encryption (or hash forged) → SHA-256 mismatch is caught after decryption.</li>
+      </ul>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['encrypt','decrypt','inspect','about'][i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+}
+
+// ── Drag & drop helpers ───────────────────────────────────────────────────────
+function onDragOver(e, id)  { e.preventDefault(); document.getElementById(id).classList.add('over'); }
+function onDragLeave(id)    { document.getElementById(id).classList.remove('over'); }
+function onDrop(e, inputId, dropId) {
+  e.preventDefault();
+  onDragLeave(dropId);
+  const input = document.getElementById(inputId);
+  const dt = new DataTransfer();
+  dt.items.add(e.dataTransfer.files[0]);
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change'));
+}
+function setFileName(input, labelId) {
+  const f = input.files[0];
+  if (f) document.getElementById(labelId).textContent = f.name + '  (' + fmtSize(f.size) + ')';
+}
+
+function fmtSize(n) {
+  if (n < 1024)      return n + ' B';
+  if (n < 1048576)   return (n/1024).toFixed(1) + ' KB';
+  return (n/1048576).toFixed(2) + ' MB';
+}
+
+function kv(k, v) {
+  return `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+}
+
+// ── Encrypt ───────────────────────────────────────────────────────────────────
+async function doEncrypt() {
+  const fileInput = document.getElementById('enc-file-input');
+  const pass      = document.getElementById('enc-pass').value;
+  const result    = document.getElementById('enc-result');
+
+  if (!fileInput.files[0]) { alert('Select a file first.'); return; }
+  if (pass.length < 6)     { alert('Password must be at least 6 characters.'); return; }
+
+  const fd = new FormData();
+  fd.append('file',     fileInput.files[0]);
+  fd.append('password', pass);
+
+  document.getElementById('enc-spin').style.display = 'block';
+  result.style.display = 'none';
+
+  try {
+    const res  = await fetch('/api/encrypt', { method: 'POST', body: fd });
+    const data = await res.json();
+    document.getElementById('enc-spin').style.display = 'none';
+
+    if (!res.ok || data.error) {
+      showResult('enc-result', 'err', 'ENCRYPTION FAILED',
+        `<div class="kv"><span class="k">Error</span><span class="v">${data.error}</span></div>`);
+      return;
+    }
+
+    // Trigger download
+    window.location.href = '/api/download/' + data.vault_id;
+
+    showResult('enc-result', 'ok', 'ENCRYPTED SUCCESSFULLY',
+      kv('Output file',  data.vault_id) +
+      kv('Original file', data.filename) +
+      kv('Size',          fmtSize(data.size)) +
+      kv('Algorithm',     data.algorithm) +
+      kv('KDF',           data.kdf) +
+      `<div style="margin-top:.6rem;font-size:.75rem;color:var(--muted)">SHA-256 (pre-encryption)</div>
+       <div class="hash-display">${data.sha256}</div>`
+    );
+  } catch(e) {
+    document.getElementById('enc-spin').style.display = 'none';
+    showResult('enc-result', 'err', 'ERROR', `<div class="kv"><span class="k">Error</span><span class="v">${e.message}</span></div>`);
+  }
+}
+
+// ── Decrypt ───────────────────────────────────────────────────────────────────
+async function doDecrypt() {
+  const fileInput = document.getElementById('dec-file-input');
+  const pass      = document.getElementById('dec-pass').value;
+  const result    = document.getElementById('dec-result');
+
+  if (!fileInput.files[0]) { alert('Select a .vault file first.'); return; }
+  if (!pass)               { alert('Enter the password.'); return; }
+
+  const fd = new FormData();
+  fd.append('file',     fileInput.files[0]);
+  fd.append('password', pass);
+
+  document.getElementById('dec-spin').style.display = 'block';
+  result.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/decrypt', { method: 'POST', body: fd });
+
+    document.getElementById('dec-spin').style.display = 'none';
+
+    if (res.ok) {
+      // File download — trigger via blob
+      const blob     = await res.blob();
+      const fname    = (res.headers.get('Content-Disposition') || '').match(/filename=(.+)/)?.[1] || 'decrypted_file';
+      const url      = URL.createObjectURL(blob);
+      const a        = document.createElement('a');
+      a.href         = url; a.download = fname; a.click();
+      URL.revokeObjectURL(url);
+
+      showResult('dec-result', 'ok', 'INTEGRITY PASSED — FILE RECOVERED',
+        kv('Integrity check', '✓ SHA-256 match — file is authentic and unmodified') +
+        `<div style="margin-top:.6rem;font-size:.75rem;color:var(--muted)">The decrypted file has been downloaded.</div>`
+      );
+    } else {
+      const data = await res.json();
+      let body = `<div class="kv"><span class="k">Error</span><span class="v">${data.error}</span></div>`;
+      if (data.stored_hash) {
+        body += `<div style="margin-top:.6rem;font-size:.75rem;color:var(--muted)">Stored SHA-256</div>
+                 <div class="hash-display">${data.stored_hash}</div>
+                 <div style="margin-top:.4rem;font-size:.75rem;color:var(--muted)">Computed SHA-256</div>
+                 <div class="hash-display">${data.computed_hash}</div>`;
+      }
+      showResult('dec-result', 'err', 'FAILED', body);
+    }
+  } catch(e) {
+    document.getElementById('dec-spin').style.display = 'none';
+    showResult('dec-result', 'err', 'ERROR', `<div class="kv"><span class="k">${e.message}</span></div>`);
+  }
+}
+
+// ── Inspect ───────────────────────────────────────────────────────────────────
+function autoInspect() { doInspect(); }
+
+async function doInspect() {
+  const fileInput = document.getElementById('ins-file-input');
+  if (!fileInput.files[0]) { alert('Select a .vault file first.'); return; }
+
+  const fd = new FormData();
+  fd.append('file', fileInput.files[0]);
+
+  document.getElementById('ins-spin').style.display = 'block';
+  document.getElementById('ins-result').style.display = 'none';
+
+  try {
+    const res  = await fetch('/api/inspect', { method: 'POST', body: fd });
+    const data = await res.json();
+    document.getElementById('ins-spin').style.display = 'none';
+
+    if (!res.ok || data.error) {
+      showResult('ins-result', 'err', 'ERROR',
+        `<div class="kv"><span class="k">Error</span><span class="v">${data.error}</span></div>`);
+      return;
+    }
+
+    showResult('ins-result', 'ok', 'VAULT METADATA',
+      kv('Filename',        data.filename) +
+      kv('Vault version',   data.version) +
+      kv('Ciphertext size', fmtSize(data.ct_size)) +
+      `<div style="margin-top:.6rem;font-size:.75rem;color:var(--muted)">Stored SHA-256 (of original plaintext)</div>
+       <div class="hash-display">${data.sha256}</div>`
+    );
+  } catch(e) {
+    document.getElementById('ins-spin').style.display = 'none';
+    showResult('ins-result', 'err', 'ERROR', `<div class="kv"><span class="k">${e.message}</span></div>`);
+  }
+}
+
+// ── Helper ────────────────────────────────────────────────────────────────────
+function showResult(id, type, title, body) {
+  const el = document.getElementById(id);
+  el.className = 'result ' + type;
+  document.getElementById(id+'-title').textContent = title;
+  document.getElementById(id+'-body').innerHTML    = body;
+  el.style.display = 'block';
+}
+</script>
+</body>
+</html>
